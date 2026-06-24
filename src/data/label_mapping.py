@@ -21,6 +21,9 @@ KEYWORD_RULES: dict[str, list[list[str]]] = {
         ["read", "newspaper"],
         ["read", "notebook"],
     ],
+    # studying: dropped for v1 — Charades-Ego has no matching class (0 segments).
+    # Rules kept for when own-data is collected; harmless (studying not in
+    # config classes, so map_description returns None for these).
     "studying": [
         ["writ", "notebook"],
         ["writ", "paper"],
@@ -33,11 +36,17 @@ KEYWORD_RULES: dict[str, list[list[str]]] = {
         ["typ", "keyboard"],
         ["work", "laptop"],
     ],
+    # NOTE: bare ["phone"] is intentionally NOT used — it would grab
+    # "Talking on a phone/camera" (a call posture, not scrolling, and it
+    # overlaps the excluded `talking` activity). Require an action verb so
+    # "Talking on a phone" stays unmatched.
     "phone_scrolling": [
-        ["phone"],
-        ["smartphone"],
+        ["hold", "phone"],
+        ["play", "phone"],
+        ["scroll"],
         ["text", "phone"],
-        ["look", "phone"],
+        ["tak", "phone"],   # "Taking a phone..."  (note: 'talking' has no 'tak')
+        ["put", "phone"],
     ],
 }
 

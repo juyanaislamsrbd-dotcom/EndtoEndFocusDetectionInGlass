@@ -7,11 +7,12 @@
 # Locomotion (still/walking/running) -> IMU model (separate).
 # Talking -> mic (later). These are intentionally NOT here.
 #
-# `studying` overlaps `reading`/`computer_work`. For v1 you can merge it into
-# `reading` by removing it here and adding it under `label_merge` below.
+# NOTE: `studying` was dropped for v1 — Charades-Ego has NO studying/writing
+# class, so it would be a dead class with zero training data. Reintroduce it
+# once you collect your own glasses frames (add it back here + drop labeled
+# frames into data/frames/studying/).
 classes:
   - reading
-  - studying
   - computer_work
   - phone_scrolling
   - other            # frame matches none of the above (model runs on every wake)

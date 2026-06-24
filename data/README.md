@@ -12,7 +12,7 @@ data/
 │     ├─ CharadesEgo_v1_test.csv
 │     └─ Charades_v1_classes.txt    # class id -> description
 ├─ frames/                          # produced by extract_frames.py
-│  ├─ reading/  studying/  computer_work/  phone_scrolling/  other/
+│  ├─ reading/  computer_work/  phone_scrolling/  other/   # (studying: own-data only)
 └─ manifests/                       # produced by extract_frames + build_splits
    ├─ all_frames.csv
    ├─ train.csv  val.csv  test.csv

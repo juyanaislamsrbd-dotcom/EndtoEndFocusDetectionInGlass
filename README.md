@@ -24,7 +24,9 @@ visually-distinct hand/eye activities — which keeps it small and accurate.
 ## Model (v1 target)
 - **MobileNetV3-Small @ 224, INT8** — **~1.1 MB** measured (`include_top=False`,
   ~942K params), single-digit-ms on the NPU.
-- Classes: `reading, studying, computer_work, phone_scrolling, other`.
+- Classes (v1): `reading, computer_work, phone_scrolling, other`.
+  (`studying` deferred — Charades-Ego has no studying class; add it back with
+  own-data later.)
 - Preprocessing mirrors HandObjectDetection (ROI crop → letterbox) so train-time
   matches glass-time.
 
@@ -33,7 +35,7 @@ visually-distinct hand/eye activities — which keeps it small and accurate.
 |---|---|
 | 1. Install | `pip install -r requirements.txt` |
 | 2. Get data | download Charades-Ego into `data/raw/` (see below) |
-| 3. Extract frames | `python -m src.data.extract_frames --csv … --videos-dir … --classes-txt …` |
+| 3. Extract frames | `python -m src.data.extract_frames --csv data/raw/CharadesEgo/CharadesEgo_v1_train_only1st.csv --videos-dir data/raw/CharadesEgo/videos --classes-txt data/raw/CharadesEgo/Charades_v1_classes.txt` |
 | 4. Build splits | `python -m src.data.build_splits` |
 | 5. Train | `python -m src.train` |
 | 6. Evaluate (float) | `python -m src.evaluate` |
