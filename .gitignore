@@ -1,0 +1,23 @@
+# Data & artifacts (large, regenerable) — keep the doc, ignore the contents
+data/*
+!data/README.md
+artifacts/
+*.tflite
+*.h5
+*.keras
+*.ckpt
+*.pb
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.ipynb_checkpoints/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

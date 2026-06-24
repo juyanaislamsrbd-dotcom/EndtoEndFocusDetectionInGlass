@@ -1,0 +1,15 @@
+# Core
+tensorflow==2.15.1          # includes Keras + TFLite INT8 export
+numpy>=1.24,<2.0
+opencv-python>=4.8           # frame extraction from video
+Pillow>=10.0
+PyYAML>=6.0
+pandas>=2.0
+scikit-learn>=1.3           # metrics: classification report, confusion matrix
+tqdm>=4.66
+matplotlib>=3.7             # confusion-matrix plot
+
+# NOTE on GPU (Windows): TensorFlow >2.10 has no native Windows GPU support.
+# For GPU training use WSL2, Google Colab, or pin tensorflow==2.10 with the
+# matching CUDA/cuDNN. MobileNetV3-Small via transfer learning trains fine on
+# CPU for a v1 dataset, just slower.

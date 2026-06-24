@@ -1,0 +1,76 @@
+# ============================================================================
+# End-to-End Focus Detection in Glass — image model config (v1)
+# Target: MobileNetV3-Small @ 224, INT8 TFLite, on-glass (AR1 Hexagon NPU)
+# ============================================================================
+
+# --- Classes the IMAGE model predicts -------------------------------------
+# Locomotion (still/walking/running) -> IMU model (separate).
+# Talking -> mic (later). These are intentionally NOT here.
+#
+# `studying` overlaps `reading`/`computer_work`. For v1 you can merge it into
+# `reading` by removing it here and adding it under `label_merge` below.
+classes:
+  - reading
+  - studying
+  - computer_work
+  - phone_scrolling
+  - other            # frame matches none of the above (model runs on every wake)
+
+# Optional: collapse one source class into another at dataset-build time.
+# Example to merge studying into reading for v1:  studying: reading
+label_merge: {}
+
+# --- "Distracted" decision -------------------------------------------------
+# Which predicted classes count as distraction (drives the audio warning
+# downstream). Tune to your definition of focus.
+distracted_classes:
+  - phone_scrolling
+
+# --- Input / preprocessing -------------------------------------------------
+# Mirror HandObjectDetection so train-time == glass-time.
+input:
+  size: 224                # square side after letterbox
+  # ROI crop as fractions of the full frame (left, top, right, bottom).
+  # Default = bottom-right region (matches "Crop to bottom-right ROI" commit).
+  # Set to [0,0,1,1] to disable cropping. ADJUST to match HandObjectDetection.
+  roi: [0.40, 0.40, 1.0, 1.0]
+  letterbox_pad: 114       # gray pad value used when letterboxing (0-255)
+
+# --- Model -----------------------------------------------------------------
+model:
+  backbone: MobileNetV3Small
+  alpha: 1.0               # width multiplier; drop to 0.75 for less compute
+  dropout: 0.2
+  weights: imagenet        # transfer learning
+
+# --- Training --------------------------------------------------------------
+train:
+  batch_size: 32
+  # Stage 1: train head with frozen backbone. Stage 2: unfreeze + fine-tune.
+  head_epochs: 8
+  finetune_epochs: 12
+  head_lr: 0.001
+  finetune_lr: 0.0001
+  label_smoothing: 0.05
+  class_weight: auto       # 'auto' = balance by inverse frequency, or null
+  augment: true
+  seed: 42
+
+# --- Data paths (relative to project root) ---------------------------------
+paths:
+  raw_dir: data/raw                 # downloaded datasets live here
+  frames_dir: data/frames           # extracted labeled frames
+  manifests_dir: data/manifests     # train/val/test CSVs
+  artifacts_dir: artifacts          # checkpoints, .tflite, reports
+
+# --- Dataset split ---------------------------------------------------------
+split:
+  val_frac: 0.15
+  test_frac: 0.15
+  # Split is done by SOURCE VIDEO id, never by random frame, to avoid leakage.
+
+# --- Frame extraction (from egocentric video datasets) --------------------
+extract:
+  fps: 1.0                 # frames sampled per second of matched clip
+  max_frames_per_segment: 8
+  jpeg_quality: 90
