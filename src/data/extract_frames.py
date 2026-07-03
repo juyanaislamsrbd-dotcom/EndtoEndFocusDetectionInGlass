@@ -63,6 +63,7 @@ def extract(cfg: Config, csv_path: str, videos_dir: str, classes_txt: str,
     pad = int(cfg["input"]["letterbox_pad"])
     fps = float(cfg["extract"]["fps"])
     cap = int(cfg["extract"]["max_frames_per_segment"])
+    other_cap = int(cfg["extract"].get("other_per_video", 2))
     quality = int(cfg["extract"]["jpeg_quality"])
     merge = cfg.get("label_merge") or {}
 
@@ -93,22 +94,28 @@ def extract(cfg: Config, csv_path: str, videos_dir: str, classes_txt: str,
             actions = _parse_actions(row.get("actions", "") or "")
             # build (time, our_class) sampling plan
             plan: list[tuple[float, str]] = []
-            covered: list[tuple[float, float]] = []
+            other_times: list[float] = []      # non-target activities -> `other`
             for cid, start, end in actions:
                 desc = id2desc.get(cid, "")
                 cls = map_description(desc, classes, merge)
-                covered.append((start, end))
                 if cls is None:
+                    # A non-target ACTIVITY (cooking, drinking, eating, ...).
+                    # These are the best negatives for `other` and were being
+                    # discarded before — keep one frame per segment (mid-point).
+                    other_times.append((start + end) / 2.0)
                     continue
                 for t in _sample_times(start, end, fps, cap):
                     plan.append((t, cls))
 
-            if sample_other and "other" in classes:
-                length = float(row.get("length") or 0) or (
-                    max((e for _, e in covered), default=0))
-                for t in _sample_times(0.0, length, fps / 4.0, cap):
-                    if all(not (s <= t <= e) for s, e in covered):
-                        plan.append((t, "other"))
+            # Add `other`, capped per video so the 30+ non-target segments a
+            # video can have don't swamp the target classes (evenly subsampled).
+            if sample_other and "other" in classes and other_times:
+                if len(other_times) > other_cap:
+                    step = len(other_times) / other_cap
+                    other_times = [other_times[int(i * step)]
+                                   for i in range(other_cap)]
+                for t in other_times:
+                    plan.append((t, "other"))
 
             if not plan:
                 continue

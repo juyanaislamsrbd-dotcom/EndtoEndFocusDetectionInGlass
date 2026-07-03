@@ -7,12 +7,14 @@
 # Locomotion (still/walking/running) -> IMU model (separate).
 # Talking -> mic (later). These are intentionally NOT here.
 #
-# NOTE: `studying` was dropped for v1 — Charades-Ego has NO studying/writing
-# class, so it would be a dead class with zero training data. Reintroduce it
-# once you collect your own glasses frames (add it back here + drop labeled
-# frames into data/frames/studying/).
+# `studying` is sourced from Charades class c145 "Working on paper/notebook"
+# (the writing/studying analogue of "Working on a laptop"). NOTE: from the
+# egocentric ROI, writing in a notebook can look like reading a book — watch the
+# reading↔studying cell in the confusion matrix and fold studying into reading
+# via `label_merge` below if they prove inseparable.
 classes:
   - reading
+  - studying
   - computer_work
   - phone_scrolling
   - other            # frame matches none of the above (model runs on every wake)
@@ -32,16 +34,20 @@ distracted_classes:
 input:
   size: 224                # square side after letterbox
   # ROI crop as fractions of the full frame (left, top, right, bottom).
-  # Default = bottom-right region (matches "Crop to bottom-right ROI" commit).
-  # Set to [0,0,1,1] to disable cropping. ADJUST to match HandObjectDetection.
-  roi: [0.40, 0.40, 1.0, 1.0]
+  # MUST mirror HandObjectDetection so train-time == glass-time. That app crops
+  # ROI_CROP_LEFT=0.15 (drop left 15%) and ROI_CROP_TOP=0.25 (drop top 25%),
+  # keeping the rest (see ModelViewModel.kt). The earlier [0.40,0.40,1,1] was far
+  # more aggressive than the glasses and clipped the activity object out of most
+  # Charades-Ego frames (objects sit center/center-bottom there).
+  # Set to [0,0,1,1] to disable cropping.
+  roi: [0.15, 0.25, 1.0, 1.0]
   letterbox_pad: 114       # gray pad value used when letterboxing (0-255)
 
 # --- Model -----------------------------------------------------------------
 model:
   backbone: MobileNetV3Small
   alpha: 1.0               # width multiplier; drop to 0.75 for less compute
-  dropout: 0.2
+  dropout: 0.3             # raised from 0.2 to curb the train/val overfit gap
   weights: imagenet        # transfer learning
 
 # --- Training --------------------------------------------------------------
@@ -49,9 +55,13 @@ train:
   batch_size: 32
   # Stage 1: train head with frozen backbone. Stage 2: unfreeze + fine-tune.
   head_epochs: 8
-  finetune_epochs: 12
+  finetune_epochs: 10
   head_lr: 0.001
   finetune_lr: 0.0001
+  # Only fine-tune the top N backbone layers (early generic features stay
+  # frozen) — the main lever against the earlier 84%-train / 44%-val overfit.
+  # null = unfreeze the whole backbone. MobileNetV3Small has ~270 layers.
+  finetune_unfreeze_layers: 60
   label_smoothing: 0.05
   class_weight: auto       # 'auto' = balance by inverse frequency, or null
   augment: true
@@ -74,4 +84,41 @@ split:
 extract:
   fps: 1.0                 # frames sampled per second of matched clip
   max_frames_per_segment: 8
+  # `other` = one mid-frame per NON-TARGET action segment (cooking, drinking,
+  # etc.), capped this many per video so they don't swamp the target classes.
+  other_per_video: 2
   jpeg_quality: 90
+
+# --- UESTC-MMEA-CL source (glasses-mounted; PRIMARY pretrain base) ---------
+# Multimodal egocentric dataset shot on "Kuaiyan Vision" smart glasses
+# (640x480 @ 25fps first-person camera + synchronized accel/gyro @ 25Hz),
+# 32 activities x ~200 clean single-activity clips. Folder-per-class layout:
+#   <video_root>/<N>_<class>/<clip>.mp4      (e.g. video/5_reading/xxx.mp4)
+# Academic use only -> research/POC. Run: python -m src.data.extract_uestc
+uestc:
+  video_root: data/raw/UESTC-MMEA-CL/video   # <- point at your extracted path
+  # Different device/FOV than the AR1 glasses, so default to the FULL frame
+  # (letterbox only, no ROI crop). The AR1 ROI [0.15,0.25,1,1] is applied later
+  # when fine-tuning on real AR1 glasses frames. Revisit after eyeballing frames.
+  roi: [0.0, 0.0, 1.0, 1.0]
+  # UESTC activity -> our class. Every class that is neither mapped here nor in
+  # `exclude` becomes `other` when other_from_rest is true.
+  target_map:
+    reading: reading
+    writing: studying
+    type-PC: computer_work
+    play-phone: phone_scrolling
+    type-phone: phone_scrolling
+  # Skipped entirely: locomotion (handled by the IMU model) + transient postures
+  # that would only add noise to a single-frame image model.
+  exclude:
+    - upstairs
+    - downstairs
+    - walking
+    - ride-bike
+    - sit-stand
+    - fall
+    - pick-up-phone
+  # Remaining classes (eating, cooking, drinking, cleaning, brush-teeth,
+  # watch-TV, chat, ...) -> `other`: the realistic negatives Charades starved.
+  other_from_rest: true

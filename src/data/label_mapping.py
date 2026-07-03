@@ -21,32 +21,46 @@ KEYWORD_RULES: dict[str, list[list[str]]] = {
         ["read", "newspaper"],
         ["read", "notebook"],
     ],
-    # studying: dropped for v1 — Charades-Ego has no matching class (0 segments).
-    # Rules kept for when own-data is collected; harmless (studying not in
-    # config classes, so map_description returns None for these).
+    # studying = active use of paper/notebook. Charades phrases this as c145
+    # "Working on paper/notebook" (no "writ"/"study" keyword), so ["work",...] is
+    # the rule that actually fires. Checked BEFORE computer_work, but harmless:
+    # "Working on a laptop" has no paper/notebook token. Holding/Putting/Taking a
+    # notebook (c115-c117) are transport — intentionally excluded (-> other).
     "studying": [
+        ["work", "paper"],
+        ["work", "notebook"],
         ["writ", "notebook"],
         ["writ", "paper"],
         ["study"],
         ["homework"],
     ],
+    # ACTIVE-USE ONLY. Charades laptop labels split into engagement
+    # ("Watching a laptop", "Working/Playing on a laptop") and manipulation/
+    # transport ("Holding/Opening/Putting/Taking a laptop"). A frame of someone
+    # CARRYING a closed laptop looks nothing like working on one, so the
+    # transport classes are excluded — they only blur a 4-class INT8 model.
+    # Bare ["laptop"]/["computer"] are intentionally NOT used (they grabbed the
+    # transport classes). Require an engagement verb.
     "computer_work": [
-        ["laptop"],
-        ["computer"],
-        ["typ", "keyboard"],
+        ["watch", "laptop"],
         ["work", "laptop"],
+        ["play", "laptop"],
+        ["typ", "keyboard"],
     ],
     # NOTE: bare ["phone"] is intentionally NOT used — it would grab
     # "Talking on a phone/camera" (a call posture, not scrolling, and it
     # overlaps the excluded `talking` activity). Require an action verb so
     # "Talking on a phone" stays unmatched.
+    #
+    # Unlike the laptop, in-hand IS the engaged/distracted posture for a phone
+    # (you use it held), so "Holding"/"Playing with" a phone are kept. But
+    # "Taking"/"Putting" a phone somewhere are reach/transport frames that would
+    # cause false distraction warnings — excluded.
     "phone_scrolling": [
         ["hold", "phone"],
         ["play", "phone"],
         ["scroll"],
         ["text", "phone"],
-        ["tak", "phone"],   # "Taking a phone..."  (note: 'talking' has no 'tak')
-        ["put", "phone"],
     ],
 }
 

@@ -38,14 +38,25 @@ def build_model(
 
 
 def set_finetune(model: tf.keras.Model, trainable: bool = True,
-                 freeze_bn: bool = True) -> None:
+                 freeze_bn: bool = True, unfreeze_last_n: int | None = None) -> None:
     """Unfreeze the backbone for stage-2 fine-tuning, keeping BN layers frozen
-    (standard transfer-learning practice for small datasets)."""
+    (standard transfer-learning practice for small datasets).
+
+    `unfreeze_last_n`: if set, only the LAST N backbone layers are trainable and
+    everything earlier stays frozen. On noisy/small data this is a strong
+    regularizer — the generic early features are kept, only the top adapts,
+    which cuts the train/val overfitting gap. None = unfreeze the whole backbone.
+    """
     backbone = getattr(model, "backbone", None)
     if backbone is None:
         return
     backbone.trainable = trainable
-    if trainable and freeze_bn:
-        for layer in backbone.layers:
-            if isinstance(layer, layers.BatchNormalization):
-                layer.trainable = False
+    if not trainable:
+        return
+    n_layers = len(backbone.layers)
+    cutoff = 0 if unfreeze_last_n is None else max(0, n_layers - unfreeze_last_n)
+    for i, layer in enumerate(backbone.layers):
+        if i < cutoff:
+            layer.trainable = False
+        elif freeze_bn and isinstance(layer, layers.BatchNormalization):
+            layer.trainable = False

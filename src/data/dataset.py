@@ -23,6 +23,14 @@ def _augment(img: tf.Tensor) -> tf.Tensor:
     img = tf.image.random_flip_left_right(img)
     img = tf.image.random_brightness(img, max_delta=25.0)       # [0,255] scale
     img = tf.image.random_contrast(img, lower=0.85, upper=1.15)
+    img = tf.image.random_saturation(img, lower=0.85, upper=1.15)
+    img = tf.image.random_hue(img, max_delta=0.03)
+    # Small random zoom-in (scale 0.85-1.0) to break background memorization.
+    size = tf.shape(img)[0]
+    sc = tf.random.uniform([], 0.85, 1.0)
+    ch = tf.cast(tf.cast(size, tf.float32) * sc, tf.int32)
+    img = tf.image.random_crop(img, [ch, ch, 3])
+    img = tf.image.resize(img, [size, size], method="area")
     img = tf.clip_by_value(img, 0.0, 255.0)
     return img
 

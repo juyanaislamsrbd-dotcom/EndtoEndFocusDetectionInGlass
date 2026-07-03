@@ -26,7 +26,7 @@ def _compile(model: tf.keras.Model, lr: float, label_smoothing: float) -> None:
     )
 
 
-def train(cfg: Config) -> None:
+def train(cfg: Config, init_model: str | None = None) -> None:
     cfg.ensure_dirs()
     tf.random.set_seed(int(cfg["train"]["seed"]))
 
@@ -34,13 +34,23 @@ def train(cfg: Config) -> None:
     val_ds = make_dataset(cfg, "val", training=False)
     class_weight = compute_class_weights(cfg)
 
-    model = build_model(
-        num_classes=cfg.num_classes,
-        input_size=cfg.input_size,
-        alpha=float(cfg["model"]["alpha"]),
-        dropout=float(cfg["model"]["dropout"]),
-        weights=cfg["model"]["weights"],
-    )
+    if init_model:
+        # Warm-start from an existing checkpoint (e.g. the Charades/UESTC base)
+        # instead of ImageNet — this is the glasses fine-tuning entry point.
+        print(f"Warm-starting from {init_model}")
+        model = tf.keras.models.load_model(init_model)
+        # `.backbone` is a custom attr lost on save/reload — recover the nested
+        # backbone Model (the only sub-Model layer) so set_finetune can (un)freeze.
+        model.backbone = next(
+            (l for l in model.layers if isinstance(l, tf.keras.Model)), None)
+    else:
+        model = build_model(
+            num_classes=cfg.num_classes,
+            input_size=cfg.input_size,
+            alpha=float(cfg["model"]["alpha"]),
+            dropout=float(cfg["model"]["dropout"]),
+            weights=cfg["model"]["weights"],
+        )
 
     ckpt = str(cfg.path("artifacts_dir") / "best.keras")
     callbacks = [
@@ -60,8 +70,13 @@ def train(cfg: Config) -> None:
               class_weight=class_weight, callbacks=callbacks)
 
     # ---- Stage 2: fine-tune ----
-    print("\n=== Stage 2: fine-tuning backbone (BN frozen) ===")
-    set_finetune(model, trainable=True, freeze_bn=True)
+    # `unfreeze_last_n` (config train.finetune_unfreeze_layers) keeps the early
+    # backbone frozen to fight overfitting on noisy data; null = unfreeze all.
+    unfreeze_n = cfg["train"].get("finetune_unfreeze_layers")
+    unfreeze_n = int(unfreeze_n) if unfreeze_n else None
+    tag = f"last {unfreeze_n} layers" if unfreeze_n else "whole backbone"
+    print(f"\n=== Stage 2: fine-tuning ({tag}, BN frozen) ===")
+    set_finetune(model, trainable=True, freeze_bn=True, unfreeze_last_n=unfreeze_n)
     _compile(model, float(cfg["train"]["finetune_lr"]), ls)
     model.fit(train_ds, validation_data=val_ds,
               epochs=int(cfg["train"]["finetune_epochs"]),
@@ -74,8 +89,11 @@ def train(cfg: Config) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default=None)
+    ap.add_argument("--init-model", default=None,
+                    help="warm-start from an existing .keras (e.g. the base "
+                         "model) instead of ImageNet — glasses fine-tune entry")
     args = ap.parse_args()
-    train(Config.load(args.config))
+    train(Config.load(args.config), init_model=args.init_model)
 
 
 if __name__ == "__main__":
